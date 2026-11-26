@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#D32F2F" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Pasta Pasta Zayavka</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --red: #D32F2F;
+      --red-dark: #B71C1C;
+      --red-light: #FFEBEE;
+      --bg: #F5F6F8;
+      --card: #FFFFFF;
+      --text: #1F2937;
+      --muted: #6B7280;
+      --border: #E5E7EB;
+      --green: #16A34A;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* HEADER */
+    .topbar {
+      background: var(--red);
+      color: #fff;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: 0.3px; }
+    .brand-badge {
+      background: #fff; color: var(--red); padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 900;
+    }
+    .status-dot { width: 9px; height: 9px; border-radius: 50%; background: #4ADE80; display: inline-block; margin-right: 6px; }
+    .status-dot.offline { background: #FACC15; }
+    .user-pill {
+      display: flex; align-items: center; gap: 10px; font-size: 13px; background: rgba(255,255,255,0.16);
+      padding: 6px 12px; border-radius: 20px;
+    }
+    .logout-btn {
+      background: #fff; color: var(--red); border: none; padding: 5px 10px; border-radius: 14px;
+      font-weight: 700; font-size: 12px; cursor: pointer;
+    }
+
+    /* CONTAINER */
+    .container { max-width: 1024px; margin: 0 auto; padding: 16px; }
+
+    /* LOGIN SCREEN */
+    .login-wrap {
+      min-height: calc(100vh - 60px); display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .login-card {
+      background: #fff; width: 100%; max-width: 400px; border-radius: 16px; padding: 28px 24px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.08); border-top: 6px solid var(--red);
+    }
+    .login-title { font-size: 22px; font-weight: 800; color: var(--red); text-align: center; margin-bottom: 4px; }
+    .login-sub { font-size: 13px; color: var(--muted); text-align: center; margin-bottom: 22px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; }
+    .input, select {
+      width: 100%; padding: 11px 13px; border: 1.5px solid var(--border); border-radius: 10px;
+      font-size: 15px; outline: none; background: #fff;
+    }
+    .input:focus, select:focus { border-color: var(--red); }
+    .btn {
+      width: 100%; padding: 12px 16px; border: none; border-radius: 10px; font-size: 15px;
+      font-weight: 700; cursor: pointer; transition: 0.15s;
+    }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-red:hover { background: var(--red-dark); }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1.5px solid var(--border); }
+    .btn-sm { width: auto; padding: 7px 12px; font-size: 13px; border-radius: 8px; }
+    .err-msg { color: var(--red); font-size: 13px; font-weight: 600; text-align: center; margin-top: 10px; }
+
+    /* CARDS & TABS */
+    .card {
+      background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04); border: 1px solid var(--border);
+    }
+    .card-title { font-size: 16px; font-weight: 800; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 14px; }
+    .tab {
+      padding: 9px 15px; border-radius: 10px; border: 1.5px solid var(--border); background: #fff;
+      font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap; color: var(--text);
+    }
+    .tab.active { background: var(--red); color: #fff; border-color: var(--red); }
+
+    /* BRANCH ORDER TABLE */
+    .dept-header {
+      background: var(--red-light); color: var(--red-dark); font-weight: 800; font-size: 13px;
+      padding: 8px 12px; border-radius: 8px; margin: 12px 0 8px; text-transform: uppercase;
+    }
+    .prod-row {
+      display: grid; grid-template-columns: 1fr 110px 68px; gap: 8px; align-items: center;
+      padding: 9px 6px; border-bottom: 1px solid var(--border);
+    }
+    .prod-name { font-weight: 600; font-size: 14px; }
+    .qty-input {
+      width: 100%; padding: 8px 10px; border: 1.5px solid var(--border); border-radius: 8px;
+      font-size: 15px; font-weight: 700; text-align: right;
+    }
+    .qty-input:focus { border-color: var(--red); outline: none; background: #FFFDFD; }
+    .unit-badge {
+      background: #F3F4F6; color: #374151; font-weight: 700; font-size: 12px; text-align: center;
+      padding: 8px 4px; border-radius: 8px; border: 1px solid #E5E7EB; user-select: none;
+    }
+
+    /* TABLES */
+    table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.data-table th, table.data-table td {
+      padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left;
+    }
+    table.data-table th { background: #F9FAFB; font-weight: 800; color: var(--muted); font-size: 12px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 2fr 1fr auto; gap: 8px; }
+    @media (max-width: 640px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .badge-new { background: #DCFCE7; color: #166534; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 800; }
+    .badge-printed { background: #F3F4F6; color: #4B5563; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+
+    /* A4 PRINT SHEET (HIDDEN ON SCREEN, SHOWN ON PRINT) */
+    #print-area { display: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #print-area, #print-area * { visibility: visible; }
+      #print-area {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: #fff;
+        color: #000;
+        padding: 10mm;
+      }
+      @page { size: A4 portrait; margin: 8mm; }
+    }
+
+    .a4-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 14px;
+    }
+    .a4-title { font-size: 20px; font-weight: 900; letter-spacing: 0.5px; }
+    .a4-sub { font-size: 13px; margin-top: 3px; }
+    .a4-meta { text-align: right; font-size: 13px; line-height: 1.5; }
+    .a4-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px; }
+    .a4-table th, .a4-table td { border: 1.5px solid #000; padding: 7px 8px; }
+    .a4-table th { background: #F3F4F6 !important; font-weight: 800; text-align: center; -webkit-print-color-adjust: exact; }
+    .a4-center { text-align: center; }
+    .a4-right { text-align: right; font-weight: 700; }
+    .a4-box { width: 18px; height: 18px; border: 1.5px solid #000; display: inline-block; }
+    .a4-footer { margin-top: 18px; font-size: 13px; }
+    .a4-note { border: 1px solid #000; padding: 8px; min-height: 38px; margin-bottom: 22px; }
+    .a4-signs { display: flex; justify-content: space-between; gap: 24px; margin-top: 24px; }
+    .a4-sign-line { flex: 1; border-top: 1px solid #000; padding-top: 5px; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="brand">
+      <span>PASTA PASTA</span>
+      <span class="brand-badge">ZAYAVKA</span>
+    </div>
+    <div id="topbar-right" class="user-pill" style="display:none;">
+      <span><span id="conn-dot" class="status-dot"></span><strong id="current-role-name"></strong></span>
+      <button class="logout-btn" onclick="logout()">Chiqish</button>
+    </div>
+  </div>
+
+  <!-- LOGIN VIEW -->
+  <div id="view-login" class="login-wrap">
+    <div class="login-card">
+      <div class="login-title">Pasta Pasta Zayavka</div>
+      <div class="login-sub">Filial, Fabrika yoki Direktor kirishi</div>
+      <div class="field">
+        <label>Login</label>
+        <input id="login-user" class="input" type="text" placeholder="Masalan: beruniy" autocomplete="username" />
+      </div>
+      <div class="field">
+        <label>Parol</label>
+        <input id="login-pass" class="input" type="password" placeholder="••••••" autocomplete="current-password" />
+      </div>
+      <button class="btn btn-red" onclick="handleLogin()">Kirish</button>
+      <div id="login-err" class="err-msg"></div>
+    </div>
+  </div>
+
+  <!-- BRANCH VIEW -->
+  <div id="view-branch" class="container" style="display:none;">
+    <div class="card">
+      <div class="card-title">
+        <span>Yangi zayavka yuborish</span>
+        <span id="today-date" style="font-size:13px; color:var(--muted);"></span>
+      </div>
+      <div id="branch-products-list"></div>
+      <div class="field" style="margin-top:14px;">
+        <label>Qo'shimcha izoh (ixtiyoriy)</label>
+        <input id="branch-note" class="input" type="text" placeholder="Masalan: Ertalab soat 8:00 gacha zarur..." />
+      </div>
+      <button class="btn btn-red" onclick="submitOrder()">Zayavkani Fabrikaga Yuborish</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Bugungi yuborilgan zayavkalar</div>
+      <div id="branch-history"></div>
+    </div>
+  </div>
+
+  <!-- FACTORY VIEW -->
+  <div id="view-factory" class="container" style="display:none;">
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div>
+        <div style="font-weight:800; font-size:16px;">Fabrika Qabul & Chop Etish</div>
+        <div style="font-size:12px; color:var(--muted);">Yangi zayavka tushganda avtomatik A4 chop etishni yoqish mumkin</div>
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; font-weight:700; font-size:14px; cursor:pointer; background:var(--red-light); padding:8px 12px; border-radius:10px; color:var(--red-dark);">
+        <input id="auto-print-toggle" type="checkbox" style="width:18px; height:18px;" />
+        Avto-Print (A4)
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Kelib tushgan zayavkalar</div>
+      <div id="factory-orders-list"></div>
+    </div>
+  </div>
+
+  <!-- DIRECTOR VIEW -->
+  <div id="view-director" class="container" style="display:none;">
+    <div class="tabs">
+      <button class="tab active" onclick="switchDirTab('summary', this)">Umumiy Jamlama</button>
+      <button class="tab" onclick="switchDirTab('orders', this)">Barcha Zayavkalar</button>
+      <button class="tab" onclick="switchDirTab('products', this)">Mahsulotlar & Bo'limlar</button>
+      <button class="tab" onclick="switchDirTab('users', this)">Filiallar & Kirish</button>
+    </div>
+
+    <!-- TAB: SUMMARY -->
+    <div id="dir-tab-summary" class="card">
+      <div class="card-title">
+        <span>Bugungi Umumiy Jamlama (Barcha filiallar)</span>
+        <input id="summary-date" type="date" class="input" style="width:auto; padding:6px 10px; font-size:13px;" onchange="renderDirector()" />
+      </div>
+      <div id="dir-summary-table"></div>
+    </div>
+
+    <!-- TAB: ORDERS -->
+    <div id="dir-tab-orders" class="card" style="display:none;">
+      <div class="card-title">Filiallar kesimida zayavkalar</div>
+      <div id="dir-orders-list"></div>
+    </div>
+
+    <!-- TAB: PRODUCTS & DEPARTMENTS -->
+    <div id="dir-tab-products" style="display:none;">
+      <div class="card">
+        <div class="card-title">Bo'lim qo'shish</div>
+        <div class="grid-2">
+          <input id="new-dept-name" class="input" placeholder="Bo'lim nomi (masalan: Go'sht mahsulotlari)" />
+          <button class="btn btn-red" onclick="addDepartment()">+ Bo'lim qo'shish</button>
+        </div>
+        <div id="dept-list-tags" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Yangi mahsulot qo'shish</div>
+        <div class="grid-3">
+          <input id="new-prod-name" class="input" placeholder="Mahsulot nomi (masalan: Spagetti)" />
+          <select id="new-prod-dept"></select>
+          <input id="new-prod-unit" class="input" placeholder="Birlik (kg, litr, dona)" />
+        </div>
+        <button class="btn btn-red" style="margin-top:10px;" onclick="addProduct()">+ Mahsulotni saqlash</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Mavjud mahsulotlar ro'yxati</div>
+        <div id="dir-products-table"></div>
+      </div>
+    </div>
+
+    <!-- TAB: USERS / BRANCHES -->
+    <div id="dir-tab-users" style="display:none;">
+      <div class="card">
+        <div class="card-title">Filiallar, Fabrika va Direktor login-parollari</div>
+        <div id="dir-users-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- A4 PRINT TEMPLATE -->
+  <div id="print-area"></div>
+
+  <script>
+    // FIREBASE CONFIGURATION (PASTA PASTA ZAKUB)
+    const firebaseConfig = {
+      apiKey: "AIzaSyCaDkMMnnOK_JBpikeldQ957Z-GoA53RPA",
+      authDomain: "pasta-pasta-zakub.firebaseapp.com",
+      databaseURL: "https://pasta-pasta-zakub-default-rtdb.firebaseio.com",
+      projectId: "pasta-pasta-zakub",
+      storageBucket: "pasta-pasta-zakub.firebasestorage.app",
+      messagingSenderId: "916681497663",
+      appId: "1:916681497663:web:b74afd214bf0163807ec8a",
+      measurementId: "G-1SBYG6VEYF"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // DEFAULT SEED DATA (ONLY USED IF DB IS EMPTY)
+    const DEFAULT_STATE = {
+      users: {
+        admin: { role: "director", name: "Direktor", login: "admin", pass: "123" },
+        fabrika: { role: "factory", name: "Markaziy Fabrika", login: "fabrika", pass: "123" },
+        filial1: { role: "branch", name: "1. Beruniy", login: "beruniy", pass: "111" },
+        filial2: { role: "branch", name: "2. Chilonzor", login: "chilonzor", pass: "222" },
+        filial3: { role: "branch", name: "3. Yunusobod", login: "yunusobod", pass: "333" },
+        filial4: { role: "branch", name: "4. Oybek", login: "oybek", pass: "444" },
+        filial5: { role: "branch", name: "5. Sergeli", login: "sergeli", pass: "555" },
+        filial6: { role: "branch", name: "6. Maksim Gorkiy", login: "gorkiy", pass: "666" },
+        filial7: { role: "branch", name: "7. Sebzor", login: "sebzor", pass: "777" },
+        filial8: { role: "branch", name: "8. Samarqand Darvoza", login: "darvoza", pass: "888" }
+      },
+      departments: ["Asosiy mahsulotlar", "Go'sht va sut", "Sabzavotlar", "Qadoqlash"],
+      products: {
+        p1: { name: "Spagetti", dept: "Asosiy mahsulotlar", unit: "kg" },
+        p2: { name: "Fettuccine", dept: "Asosiy mahsulotlar", unit: "kg" },
+        p3: { name: "Mol go'shti (farsh)", dept: "Go'sht va sut", unit: "kg" },
+        p4: { name: "Tovuq filesi", dept: "Go'sht va sut", unit: "kg" },
+        p5: { name: "Qaymoq 33%", dept: "Go'sht va sut", unit: "litr" },
+        p6: { name: "Parmezan pishloq", dept: "Go'sht va sut", unit: "kg" },
+        p7: { name: "Pomidor", dept: "Sabzavotlar", unit: "kg" },
+        p8: { name: "Konteyner 750ml", dept: "Qadoqlash", unit: "dona" }
+      },
+      orders: {}
+    };
+
+    let appData = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    let currentUser = null;
+    let knownOrderIds = new Set();
+    let initialLoadDone = false;
+
+    // MONITOR CONNECTION
+    db.ref(".info/connected").on("value", (snap) => {
+      const dot = document.getElementById("conn-dot");
+      if (dot) dot.className = snap.val() ? "status-dot" : "status-dot offline";
+    });
+
+    // INITIALIZE & LISTEN TO REALTIME DB
+    db.ref("pastaZayavka").on("value", (snapshot) => {
+      const val = snapshot.val();
+      if (!val) {
+        db.ref("pastaZayavka").set(DEFAULT_STATE);
+        return;
+      }
+      appData.users = val.users || DEFAULT_STATE.users;
+      appData.departments = val.departments || DEFAULT_STATE.departments;
+      appData.products = val.products || {};
+      appData.orders = val.orders || {};
+
+      // Auto-print detection for Factory
+      const orderIds = Object.keys(appData.orders);
+      if (!initialLoadDone) {
+        orderIds.forEach(id => knownOrderIds.add(id));
+        initialLoadDone = true;
+      } else {
+        orderIds.forEach(id => {
+          if (!knownOrderIds.has(id)) {
+            knownOrderIds.add(id);
+            const ord = appData.orders[id];
+            if (currentUser && currentUser.role === "factory" && document.getElementById("auto-print-toggle").checked && !ord.printed) {
+              printOrderA4(id);
+            }
+          }
+        });
+      }
+
+      if (currentUser) renderActiveView();
+    });
+
+    function getTodayStr() {
+      const d = new Date();
+      return d.toISOString().split("T")[0];
+    }
+
+    // AUTH
+    function handleLogin() {
+      const u = document.getElementById("login-user").value.trim().toLowerCase();
+      const p = document.getElementById("login-pass").value.trim();
+      const usersList = Object.entries(appData.users);
+      const found = usersList.find(([key, val]) => val.login.toLowerCase() === u && val.pass === p);
+
+      if (!found) {
+        document.getElementById("login-err").innerText = "Login yoki parol noto'g'ri!";
+        return;
+      }
+      document.getElementById("login-err").innerText = "";
+      currentUser = { key: found[0], ...found[1] };
+      localStorage.setItem("pp_session", JSON.stringify(currentUser));
+      showApp();
+    }
+
+    function logout() {
+      currentUser = null;
+      localStorage.removeItem("pp_session");
+      document.getElementById("topbar-right").style.display = "none";
+      document.getElementById("view-login").style.display = "flex";
+      document.getElementById("view-branch").style.display = "none";
+      document.getElementById("view-factory").style.display = "none";
+      document.getElementById("view-director").style.display = "none";
+    }
+
+    function showApp() {
+      document.getElementById("view-login").style.display = "none";
+      document.getElementById("topbar-right").style.display = "flex";
+      document.getElementById("current-role-name").innerText = currentUser.name;
+      document.getElementById("summary-date").value = getTodayStr();
+      renderActiveView();
+    }
+
+    function renderActiveView() {
+      document.getElementById("view-branch").style.display = currentUser.role === "branch" ? "block" : "none";
+      document.getElementById("view-factory").style.display = currentUser.role === "factory" ? "block" : "none";
+      document.getElementById("view-director").style.display = currentUser.role === "director" ? "block" : "none";
+
+      if (currentUser.role === "branch") renderBranch();
+      if (currentUser.role === "factory") renderFactory();
+      if (currentUser.role === "director") renderDirector();
+    }
+
+    // BRANCH LOGIC
+    function renderBranch() {
+      document.getElementById("today-date").innerText = getTodayStr();
+      const container = document.getElementById("branch-products-list");
+      const prods = Object.entries(appData.products || {});
+      let html = "";
+
+      (appData.departments || []).forEach(dept => {
+        const deptProds = prods.filter(([_, p]) => p.dept === dept);
+        if (!deptProds.length) return;
+        html += `<div class="dept-header">${dept}</div>`;
+        deptProds.forEach(([pid, p]) => {
+          html += `
+            <div class="prod-row">
+              <div class="prod-name">${p.name}</div>
+              <input type="number" step="any" min="0" inputmode="decimal" class="qty-input branch-qty" data-pid="${pid}" placeholder="0" />
+              <div class="unit-badge">${p.unit}</div>
+            </div>
+          `;
+        });
+      });
+      container.innerHTML = html || "<p style='color:var(--muted)'>Hozircha mahsulotlar kiritilmagan.</p>";
+
+      // Branch History
+      const histEl = document.getElementById("branch-history");
+      const myOrders = Object.entries(appData.orders || {})
+        .filter(([_, o]) => o.branchKey === currentUser.key)
+        .sort((a, b) => b[1].timestamp - a[1].timestamp);
+
+      if (!myOrders.length) {
+        histEl.innerHTML = "<p style='color:var(--muted); font-size:13px;'>Hali zayavka yuborilmagan.</p>";
+        return;
+      }
+
+      histEl.innerHTML = myOrders.slice(0, 10).map(([oid, o]) => `
+        <div style="padding:10px 0; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <strong>Hujjat #${o.docNum}</strong> • <span style="color:var(--muted); font-size:12px;">${o.date} ${o.time}</span>
+            <div style="font-size:12px; color:#374151; margin-top:2px;">${o.items.length} xil mahsulot ${o.note ? "• Izoh: " + o.note : ""}</div>
+          </div>
+          <span class="${o.printed ? 'badge-printed' : 'badge-new'}">${o.printed ? 'Fabrikada chop etilgan' : 'Yuborilgan'}</span>
+        </div>
+      `).join("");
+    }
+
+    function submitOrder() {
+      const inputs = document.querySelectorAll(".branch-qty");
+      const items = [];
+      inputs.forEach(inp => {
+        const val = parseFloat(inp.value);
+        if (val > 0) {
+          const pid = inp.dataset.pid;
+          const p = appData.products[pid];
+          if (p) {
+            items.push({ pid, name: p.name, qty: val, unit: p.unit });
+          }
+        }
+      });
+
+      if (!items.length) {
+        alert("Kamida bitta mahsulot miqdorini kiriting!");
+        return;
+      }
+
+      const now = new Date();
+      const docNum = String(Object.keys(appData.orders || {}).length + 101);
+      const orderObj = {
+        docNum,
+        branchKey: currentUser.key,
+        branchName: currentUser.name,
+        date: getTodayStr(),
+        time: now.toTimeString().slice(0, 5),
+        timestamp: Date.now(),
+        note: document.getElementById("branch-note").value.trim(),
+        printed: false,
+        items
+      };
+
+      db.ref("pastaZayavka/orders").push(orderObj).then(() => {
+        inputs.forEach(i => i.value = "");
+        document.getElementById("branch-note").value = "";
+        alert("Zayavka muvaffaqiyatli fabrikaga yuborildi!");
+      });
+    }
+
+    // FACTORY LOGIC
+    function renderFactory() {
+      const el = document.getElementById("factory-orders-list");
+      const allOrders = Object.entries(appData.orders || {}).sort((a, b) => b[1].timestamp - a[1].timestamp);
+      if (!allOrders.length) {
+        el.innerHTML = "<p style='color:var(--muted);'>Hozircha zayavkalar yo'q.</p>";
+        return;
+      }
+      el.innerHTML = allOrders.map(([oid, o]) => `
+        <div style="padding:12px; border:1px solid var(--border); border-radius:10px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <div style="font-weight:800; font-size:15px;">${o.branchName} <span style="color:var(--muted); font-weight:600; font-size:13px;">(#${o.docNum})</span></div>
+            <div style="font-size:12px; color:var(--muted); margin-top:2px;">Sana: ${o.date} | Soat: <strong>${o.time}</strong> | Mahsulotlar: ${o.items.length} ta</div>
+            ${o.note ? `<div style="font-size:12px; color:var(--red-dark); margin-top:3px;">Izoh: ${o.note}</div>` : ""}
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="${o.printed ? 'badge-printed' : 'badge-new'}">${o.printed ? 'Chop etilgan' : 'YANGI'}</span>
+            <button class="btn btn-red btn-sm" onclick="printOrderA4('${oid}')">Chop etish (A4)</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function printOrderA4(oid) {
+      const o = appData.orders[oid];
+      if (!o) return;
+
+      const rowsHtml = o.items.map((item, idx) => `
+        <tr>
+          <td class="a4-center">${idx + 1}</td>
+          <td><strong>${item.name}</strong></td>
+          <td class="a4-right">${item.qty}</td>
+          <td class="a4-center">${item.unit}</td>
+          <td></td>
+          <td class="a4-center"><span class="a4-box"></span></td>
+        </tr>
+      `).join("");
+
+      document.getElementById("print-area").innerHTML = `
+        <div class="a4-header">
+          <div>
+            <div class="a4-title">PASTA PASTA — ZAYAVKA VARAQASI</div>
+            <div class="a4-sub">Filial: <strong>${o.branchName}</strong></div>
+          </div>
+          <div class="a4-meta">
+            <div>Hujjat №: <strong>${o.docNum}</strong></div>
+            <div>Sana: <strong>${o.date}</strong></div>
+            <div>Soat: <strong>${o.time}</strong></div>
+          </div>
+        </div>
+
+        <table class="a4-table">
+          <thead>
+            <tr>
+              <th style="width:40px;">№</th>
+              <th>MAHSULOT NOMI</th>
+              <th style="width:95px;">MIQDOR</th>
+              <th style="width:75px;">BIRLIK</th>
+              <th style="width:110px;">BERILDI</th>
+              <th style="width:75px;">YIG'ILDI</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+
+        <div class="a4-footer">
+          <div><strong>Jami mahsulotlar turi:</strong> ${o.items.length} ta</div>
+          <div style="margin-top:8px;"><strong>Izoh:</strong></div>
+          <div class="a4-note">${o.note || ""}</div>
+          <div class="a4-signs">
+            <div class="a4-sign-line">Tayyorladi (Fabrika omborchisi): _________________</div>
+            <div class="a4-sign-line">Qabul qildi (Haydovchi / Filial): _________________</div>
+          </div>
+        </div>
+      `;
+
+      db.ref(`pastaZayavka/orders/${oid}/printed`).set(true);
+      setTimeout(() => { window.print(); }, 150);
+    }
+
+    // DIRECTOR LOGIC
+    function switchDirTab(tabName, btn) {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      btn.classList.add("active");
+      ["summary", "orders", "products", "users"].forEach(t => {
+        document.getElementById("dir-tab-" + t).style.display = t === tabName ? "block" : "none";
+      });
+      renderDirector();
+    }
+
+    function renderDirector() {
+      // 1. Summary
+      const targetDate = document.getElementById("summary-date").value || getTodayStr();
+      const dayOrders = Object.values(appData.orders || {}).filter(o => o.date === targetDate);
+      const totals = {};
+      dayOrders.forEach(o => {
+        (o.items || []).forEach(it => {
+          const key = it.name + "___" + it.unit;
+          if (!totals[key]) totals[key] = { name: it.name, unit: it.unit, qty: 0 };
+          totals[key].qty = Math.round((totals[key].qty + Number(it.qty)) * 1000) / 1000;
+        });
+      });
+
+      const sumRows = Object.values(totals);
+      document.getElementById("dir-summary-table").innerHTML = sumRows.length ? `
+        <table class="data-table">
+          <thead><tr><th>№</th><th>Mahsulot nomi</th><th>Umumiy miqdor</th><th>Birlik</th></tr></thead>
+          <tbody>
+            ${sumRows.map((r, i) => `<tr><td>${i + 1}</td><td><strong>${r.name}</strong></td><td style="font-weight:800; color:var(--red);">${r.qty}</td><td>${r.unit}</td></tr>`).join("")}
+          </tbody>
+        </table>
+      ` : `<p style="color:var(--muted);">Tanlangan sana (${targetDate}) uchun zayavkalar topilmadi.</p>`;
+
+      // 2. All Orders
+      const allOrders = Object.entries(appData.orders || {}).sort((a, b) => b[1].timestamp - a[1].timestamp);
+      document.getElementById("dir-orders-list").innerHTML = allOrders.length ? allOrders.map(([oid, o]) => `
+        <div style="padding:10px 0; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <strong>${o.branchName}</strong> (#${o.docNum}) • <span style="font-size:12px; color:var(--muted);">${o.date} ${o.time}</span>
+            <div style="font-size:12px;">${o.items.map(i => `${i.name}: ${i.qty} ${i.unit}`).join(", ")}</div>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="printOrderA4('${oid}')">A4 Ko'rish</button>
+        </div>
+      `).join("") : "<p style='color:var(--muted);'>Zayavkalar yo'q.</p>";
+
+      // 3. Departments & Products
+      document.getElementById("dept-list-tags").innerHTML = (appData.departments || []).map((d, idx) => `
+        <span style="background:var(--red-light); color:var(--red-dark); padding:5px 10px; border-radius:8px; font-size:12px; font-weight:700;">
+          ${d} <b style="cursor:pointer; margin-left:6px;" onclick="removeDepartment(${idx})">×</b>
+        </span>
+      `).join("");
+
+      document.getElementById("new-prod-dept").innerHTML = (appData.departments || []).map(d => `<option value="${d}">${d}</option>`).join("");
+
+      const prods = Object.entries(appData.products || {});
+      document.getElementById("dir-products-table").innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Mahsulot</th><th>Bo'lim</th><th>Birlik</th><th>Amal</th></tr></thead>
+          <tbody>
+            ${prods.map(([pid, p]) => `
+              <tr>
+                <td><strong>${p.name}</strong></td>
+                <td>${p.dept}</td>
+                <td><span class="unit-badge">${p.unit}</span></td>
+                <td><button class="btn btn-outline btn-sm" style="color:var(--red);" onclick="deleteProduct('${pid}')">O'chirish</button></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+
+      // 4. Users
+      const users = Object.entries(appData.users || {});
+      document.getElementById("dir-users-list").innerHTML = users.map(([ukey, u]) => `
+        <div style="display:grid; grid-template-columns: 1.5fr 1fr 1fr auto; gap:8px; margin-bottom:10px; align-items:center;">
+          <input id="uname-${ukey}" class="input" value="${u.name}" />
+          <input id="ulogin-${ukey}" class="input" value="${u.login}" />
+          <input id="upass-${ukey}" class="input" value="${u.pass}" />
+          <button class="btn btn-green btn-sm" onclick="saveUser('${ukey}')">Saqlash</button>
+        </div>
+      `).join("");
+    }
+
+    function addDepartment() {
+      const name = document.getElementById("new-dept-name").value.trim();
+      if (!name) return;
+      const updated = [...(appData.departments || []), name];
+      db.ref("pastaZayavka/departments").set(updated);
+      document.getElementById("new-dept-name").value = "";
+    }
+
+    function removeDepartment(idx) {
+      const updated = (appData.departments || []).filter((_, i) => i !== idx);
+      db.ref("pastaZayavka/departments").set(updated);
+    }
+
+    function addProduct() {
+      const name = document.getElementById("new-prod-name").value.trim();
+      const dept = document.getElementById("new-prod-dept").value;
+      const unit = document.getElementById("new-prod-unit").value.trim();
+      if (!name || !unit) return alert("Mahsulot nomi va o'lchov birligini kiriting!");
+      db.ref("pastaZayavka/products").push({ name, dept, unit });
+      document.getElementById("new-prod-name").value = "";
+      document.getElementById("new-prod-unit").value = "";
+    }
+
+    function deleteProduct(pid) {
+      if (confirm("Ushbu mahsulotni o'chirasizmi?")) {
+        db.ref(`pastaZayavka/products/${pid}`).remove();
+      }
+    }
+
+    function saveUser(ukey) {
+      const name = document.getElementById(`uname-${ukey}`).value.trim();
+      const login = document.getElementById(`ulogin-${ukey}`).value.trim();
+      const pass = document.getElementById(`upass-${ukey}`).value.trim();
+      if (!name || !login || !pass) return alert("Barcha maydonlarni to'ldiring!");
+      db.ref(`pastaZayavka/users/${ukey}`).update({ name, login, pass }).then(() => alert("Saqlandi!"));
+    }
+
+    // RESTORE SESSION
+    window.addEventListener("DOMContentLoaded", () => {
+      const saved = localStorage.getItem("pp_session");
+      if (saved) {
+        currentUser = JSON.parse(saved);
+        showApp();
+      }
+    });
+  </script>
+</body>
+</html>
